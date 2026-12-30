@@ -1,5 +1,6 @@
 
 import { useNavigate } from "react-router-dom";
+import BackendStatus from "../components/BackendStatus";
 import {
   Files,
   FileCheck2,
@@ -74,6 +75,7 @@ function Dashboard() {
           <p>
             Here's what's happening with your AI workspace today.
           </p>
+          <BackendStatus />
         </div>
 
         <button className="primary-btn" onClick={() => navigate("/documents")}>
