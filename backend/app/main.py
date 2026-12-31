@@ -1,11 +1,18 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.routes import health, documents, chat
+
+
 
 app = FastAPI(
-    title = "Enterprise AI Knowledge Assistant",
+    title="Enterprise AI Knowledge Assistant",
     description="Backend API for our Enterprise AI Assistant",
-    version = "1.0.0"
+    version="1.0.0"
 )
+
+
+# CORS Configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -17,15 +24,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Register API Routes
+app.include_router(health.router)
+app.include_router(documents.router)
+app.include_router(chat.router)
+
+
 @app.get("/")
 def home():
     return {
-        "message" : "Welcome to Enterprise AI Knoledge Assistant!"
-    }
-    
-@app.get("/api/health")
-def health_check():
-    return {
-        "status":"healthy",
-        "message":"Backend is running successfully"
+        "message": "Welcome to Enterprise AI Knowledge Assistant!"
     }

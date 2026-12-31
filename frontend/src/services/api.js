@@ -28,3 +28,14 @@ async function apiRequest(endpoint, options = {}) {
 export function checkBackendHealth() {
   return apiRequest("/api/health");
 }
+
+
+// Send message to backend Chat API
+export function sendChatMessage(message) {
+  return apiRequest("/api/chat/message", {
+    method: "POST",
+    body: JSON.stringify({
+      message: message,
+    }),
+  });
+}

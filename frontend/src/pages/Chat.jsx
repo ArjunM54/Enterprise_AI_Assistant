@@ -6,33 +6,25 @@ import ChatSidebar from "../components/ChatSidebar";
 import ChatMessage from "../components/ChatMessage";
 import ChatInput from "../components/ChatInput";
 
+import { sendChatMessage } from "../services/api";
+
 function Chat() {
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
 
-  // Store timers for individual conversations.
-  const timersRef = useRef({});
-
   const messagesEndRef = useRef(null);
-  
+
   const activeConversation = conversations.find(
     (conversation) => conversation.id === activeId
   );
 
-  // Clear pending timers when this page is removed.
-
+  // Automatically scroll to the latest message.
   useEffect(() => {
-  messagesEndRef.current?.scrollIntoView({
-    behavior: "smooth",
-    block: "end",
-  });
-}, [activeConversation?.messages, activeConversation?.isLoading]);
-
-  useEffect(() => {
-    return () => {
-      Object.values(timersRef.current).forEach(clearTimeout);
-    };
-  }, []);
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [activeConversation?.messages, activeConversation?.isLoading]);
 
   // Create a new conversation.
   const handleNewChat = () => {
@@ -54,11 +46,6 @@ function Chat() {
 
   // Delete a conversation.
   const handleDeleteChat = (id) => {
-    if (timersRef.current[id]) {
-      clearTimeout(timersRef.current[id]);
-      delete timersRef.current[id];
-    }
-
     setConversations((prev) =>
       prev.filter((conversation) => conversation.id !== id)
     );
@@ -68,41 +55,18 @@ function Chat() {
     }
   };
 
-  // Generate a temporary demonstration response.
-  const generateMockResponse = (question) => {
-    const lowerQuestion = question.toLowerCase();
+  // Send a message to the backend.
+  const handleSendMessage = async (content) => {
+    const message = content.trim();
 
-    if (lowerQuestion.includes("machine learning")) {
-      return {
-        content:
-          "Machine learning is a branch of artificial intelligence that allows computers to learn patterns from data and make predictions or decisions without being explicitly programmed for every task. For example, an email spam filter can learn to identify unwanted emails.",
-        sources: ["Demo reference: Machine Learning Guide.pdf"],
-      };
-    }
+    if (!message) return;
 
-    if (lowerQuestion.includes("document")) {
-      return {
-        content:
-          "A document management system helps users upload, organize, search, and manage files. In our Enterprise AI Assistant, the document processing pipeline will extract text from uploaded files before they can be used by the RAG system.",
-        sources: ["Demo reference: Document Processing Guide.pdf"],
-      };
-    }
-
-    return {
-      content:
-        "That's a good question! This is currently a demonstration response. Once we connect the FastAPI backend, document retrieval, and language model, the assistant will be able to generate answers using your uploaded documents.",
-      sources: [],
-    };
-  };
-
-  // Send a user message.
-  const handleSendMessage = (content) => {
     const conversationId = activeId || crypto.randomUUID();
 
     const userMessage = {
       id: crypto.randomUUID(),
       role: "user",
-      content,
+      content: message,
     };
 
     setActiveId(conversationId);
@@ -128,9 +92,9 @@ function Chat() {
         {
           id: conversationId,
           title:
-            content.length > 28
-              ? content.slice(0, 28) + "..."
-              : content,
+            message.length > 28
+              ? message.slice(0, 28) + "..."
+              : message,
           messages: [userMessage],
           isLoading: true,
         },
@@ -138,15 +102,15 @@ function Chat() {
       ];
     });
 
-    // Simulate an AI response.
-    timersRef.current[conversationId] = setTimeout(() => {
-      const response = generateMockResponse(content);
+    try {
+      // Call FastAPI backend.
+      const response = await sendChatMessage(message);
 
       const assistantMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: response.content,
-        sources: response.sources,
+        content: response.assistant_message,
+        sources: [],
       };
 
       setConversations((prev) =>
@@ -154,15 +118,42 @@ function Chat() {
           conversation.id === conversationId
             ? {
                 ...conversation,
-                messages: [...conversation.messages, assistantMessage],
+                messages: [
+                  ...conversation.messages,
+                  assistantMessage,
+                ],
                 isLoading: false,
               }
             : conversation
         )
       );
 
-      delete timersRef.current[conversationId];
-    }, 1200);
+    } catch (error) {
+      console.error("Chat API Error:", error);
+
+      const errorMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content:
+          "Unable to connect to the backend. Please check whether the backend server is running and try again.",
+        sources: [],
+      };
+
+      setConversations((prev) =>
+        prev.map((conversation) =>
+          conversation.id === conversationId
+            ? {
+                ...conversation,
+                messages: [
+                  ...conversation.messages,
+                  errorMessage,
+                ],
+                isLoading: false,
+              }
+            : conversation
+        )
+      );
+    }
   };
 
   const starterQuestions = [
@@ -190,7 +181,7 @@ function Chat() {
 
           <div className="chat-status">
             <span className="status-dot"></span>
-            Demo mode
+            Backend API
           </div>
         </div>
 
@@ -224,13 +215,18 @@ function Chat() {
           ) : (
             <div className="chat-messages">
               {activeConversation.messages.map((message) => (
-                <ChatMessage key={message.id} message={message} />
+                <ChatMessage
+                  key={message.id}
+                  message={message}
+                />
               ))}
 
               {activeConversation.isLoading && (
                 <div className="chat-loading">
                   <Bot size={19} />
+
                   <span>AI Assistant is thinking</span>
+
                   <div className="loading-dots">
                     <span></span>
                     <span></span>
@@ -240,6 +236,7 @@ function Chat() {
               )}
             </div>
           )}
+
           <div ref={messagesEndRef} />
         </div>
 
@@ -250,8 +247,9 @@ function Chat() {
           />
 
           <p className="chat-disclaimer">
-            Demo responses are simulated. Connect the backend for
-            real document-based answers.
+            Messages are processed by the Enterprise AI backend.
+            AI-powered document answers will be available after RAG
+            integration.
           </p>
         </div>
       </main>
